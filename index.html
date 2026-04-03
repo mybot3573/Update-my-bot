@@ -1,0 +1,1338 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="UTF-8"><style></style></head><body><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JGV FX AI Trading Dashboard v3.3</title>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.0.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-layers@4.0.0/dist/tf-layers.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #00d4ff;
+            --primary-dark: #0099ff;
+            --bg-dark: #1a1a2e;
+            --bg-darker: #16213e;
+            --text-light: #eee;
+            --success: #00ff00;
+            --warning: #ffaa00;
+            --danger: #ff0000;
+            --border-radius: 10px;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, var(--bg-darker) 100%);
+            color: var(--text-light);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        /* ============ HEADER ============ */
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 30px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: var(--border-radius);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 2.8em;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            font-size: 1.1em;
+            opacity: 0.8;
+            margin-bottom: 20px;
+        }
+
+        .version-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            background: rgba(0, 212, 255, 0.2);
+            border: 1px solid var(--primary-color);
+            border-radius: 20px;
+            font-size: 0.85em;
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        /* ============ STATUS BAR ============ */
+        .status-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin: 30px 0 0 0;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: var(--border-radius);
+            border: 1px solid rgba(0, 212, 255, 0.2);
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            padding: 15px;
+            background: rgba(0, 212, 255, 0.05);
+            border-radius: 8px;
+            border-left: 4px solid var(--primary-color);
+            transition: all 0.3s ease;
+        }
+
+        .status-item:hover {
+            background: rgba(0, 212, 255, 0.1);
+            transform: translateX(5px);
+        }
+
+        .status-label {
+            font-size: 0.85em;
+            opacity: 0.7;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .status-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-icon {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--primary-color);
+        }
+
+        .status-icon.offline {
+            background: var(--danger);
+        }
+
+        .status-icon.warning {
+            background: var(--warning);
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ============ MAIN GRID ============ */
+        .main-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: var(--border-radius);
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary-color), var(--primary-dark));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(0, 212, 255, 0.3);
+            box-shadow: 0 12px 48px rgba(0, 212, 255, 0.15);
+            transform: translateY(-5px);
+        }
+
+        .card:hover::before {
+            opacity: 1;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid rgba(0, 212, 255, 0.3);
+        }
+
+        .card-title {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-badge {
+            display: inline-block;
+            padding: 6px 14px;
+            background: rgba(0, 212, 255, 0.2);
+            border: 1px solid var(--primary-color);
+            border-radius: 20px;
+            font-size: 0.8em;
+            color: var(--primary-color);
+            font-weight: 600;
+        }
+
+        .card-badge.high {
+            background: rgba(0, 255, 0, 0.2);
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .card-badge.medium {
+            background: rgba(255, 170, 0, 0.2);
+            border-color: var(--warning);
+            color: var(--warning);
+        }
+
+        .card-badge.low {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        /* ============ PREDICTION PANEL ============ */
+        .prediction-panel {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .prediction-box {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+            text-align: center;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            cursor: default;
+        }
+
+        .prediction-box:hover {
+            transform: scale(1.05);
+        }
+
+        .prediction-box.buy {
+            border-color: var(--success);
+            background: rgba(0, 255, 0, 0.05);
+        }
+
+        .prediction-box.sell {
+            border-color: var(--danger);
+            background: rgba(255, 0, 0, 0.05);
+        }
+
+        .prediction-box.hold {
+            border-color: var(--warning);
+            background: rgba(255, 170, 0, 0.05);
+        }
+
+        .prediction-label {
+            font-size: 0.9em;
+            opacity: 0.7;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        .prediction-value {
+            font-size: 2em;
+            font-weight: 800;
+            color: var(--primary-color);
+        }
+
+        .prediction-box.buy .prediction-value {
+            color: var(--success);
+        }
+
+        .prediction-box.sell .prediction-value {
+            color: var(--danger);
+        }
+
+        .prediction-box.hold .prediction-value {
+            color: var(--warning);
+        }
+
+        /* ============ METRICS GRID ============ */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .metric-box {
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid rgba(0, 212, 255, 0.15);
+            transition: all 0.3s ease;
+        }
+
+        .metric-box:hover {
+            background: rgba(0, 212, 255, 0.1);
+            border-color: rgba(0, 212, 255, 0.4);
+        }
+
+        .metric-label {
+            font-size: 0.75em;
+            opacity: 0.6;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        /* ============ CHARTS ============ */
+        .chart-container {
+            position: relative;
+            height: 350px;
+            margin: 20px 0;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid rgba(0, 212, 255, 0.1);
+        }
+
+        .chart-title {
+            font-size: 0.9em;
+            color: var(--primary-color);
+            opacity: 0.8;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        /* ============ BUTTONS ============ */
+        .control-panel {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95em;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.2);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 25px rgba(0, 212, 255, 0.4);
+        }
+
+        button:active {
+            transform: translateY(-1px);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        button.success {
+            background: linear-gradient(135deg, var(--success), #00cc00);
+            box-shadow: 0 4px 15px rgba(0, 255, 0, 0.2);
+        }
+
+        button.danger {
+            background: linear-gradient(135deg, var(--danger), #cc0000);
+            box-shadow: 0 4px 15px rgba(255, 0, 0, 0.2);
+        }
+
+        button.warning {
+            background: linear-gradient(135deg, var(--warning), #ff8800);
+            box-shadow: 0 4px 15px rgba(255, 170, 0, 0.2);
+        }
+
+        /* ============ ALERTS ============ */
+        .alert {
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 8px;
+            border-left: 4px solid;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .alert-success {
+            background: rgba(0, 255, 0, 0.1);
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .alert-warning {
+            background: rgba(255, 170, 0, 0.1);
+            border-color: var(--warning);
+            color: var(--warning);
+        }
+
+        .alert-error {
+            background: rgba(255, 0, 0, 0.1);
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+
+        .alert::before {
+            content: "";
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .alert-success::before {
+            background: var(--success);
+        }
+
+        .alert-warning::before {
+            background: var(--warning);
+        }
+
+        .alert-error::before {
+            background: var(--danger);
+        }
+
+        /* ============ LOGS ============ */
+        .system-logs {
+            height: 250px;
+            overflow-y: auto;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: "Courier New", monospace;
+            font-size: 0.85em;
+            line-height: 1.6;
+            border: 1px solid rgba(0, 212, 255, 0.1);
+        }
+
+        .log-entry {
+            margin: 8px 0;
+            padding: 8px 12px;
+            border-left: 3px solid;
+            border-radius: 4px;
+            animation: slideIn 0.3s ease;
+        }
+
+        .log-entry.info {
+            border-left-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .log-entry.success {
+            border-left-color: var(--success);
+            color: var(--success);
+        }
+
+        .log-entry.warning {
+            border-left-color: var(--warning);
+            color: var(--warning);
+        }
+
+        .log-entry.error {
+            border-left-color: var(--danger);
+            color: var(--danger);
+        }
+
+        /* ============ TABS ============ */
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            border-bottom: 2px solid rgba(0, 212, 255, 0.2);
+            padding-bottom: 15px;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: transparent;
+            border: 2px solid rgba(0, 212, 255, 0.2);
+            border-bottom: none;
+            color: var(--primary-color);
+            cursor: pointer;
+            font-weight: 600;
+            border-radius: 8px 8px 0 0;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 0.5px;
+        }
+
+        .tab-btn:hover {
+            background: rgba(0, 212, 255, 0.1);
+            border-color: var(--primary-color);
+        }
+
+        .tab-btn.active {
+            background: rgba(0, 212, 255, 0.15);
+            border-color: var(--primary-color);
+            box-shadow: 0 -4px 12px rgba(0, 212, 255, 0.2);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* ============ FULL WIDTH ============ */
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        /* ============ SELECT DROPDOWN ============ */
+        select {
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid var(--primary-color);
+            background: rgba(0, 212, 255, 0.1);
+            color: var(--primary-color);
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        select:hover {
+            background: rgba(0, 212, 255, 0.2);
+            border-color: var(--primary-color);
+        }
+
+        select:focus {
+            outline: none;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.4);
+        }
+
+        /* ============ RESPONSIVE ============ */
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+
+            header {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .prediction-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .status-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .chart-container {
+                height: 250px;
+            }
+
+            button {
+                padding: 10px 16px;
+                font-size: 0.85em;
+            }
+        }
+
+        /* ============ SCROLLBAR ============ */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 212, 255, 0.5);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 212, 255, 0.7);
+        }
+
+        /* ============ LOADING SPINNER ============ */
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid rgba(0, 212, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary-color);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- ============ HEADER ============ -->
+        <header>
+            <h1>🚀 JGV FX AI TRADING SYSTEM</h1>
+            <p class="subtitle">Real-Time AI-Powered Forex Trading Dashboard</p>
+            <span class="version-badge">v3.3 | Production Ready</span>
+
+            <!-- ============ STATUS BAR ============ -->
+            <div class="status-bar">
+                <div class="status-item">
+                    <span class="status-label">🟢 System Status</span>
+                    <span class="status-value">
+                        <span class="status-icon" id="statusIcon"></span>
+                        <span id="systemStatus">Initializing...</span>
+                    </span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">🤖 AI Model</span>
+                    <span class="status-value" id="modelStatus">Building...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">📊 Accuracy</span>
+                    <span class="status-value" id="modelAccuracy">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">⏱️ Last Update</span>
+                    <span class="status-value" id="lastUpdate">--:--:--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">📈 Training Data</span>
+                    <span class="status-value" id="trainingCount">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">🔧 Deployment ID</span>
+                    <span class="status-value" style="font-size: 0.9em; overflow: hidden; text-overflow: ellipsis;" id="deploymentId">Not Set</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ============ MAIN GRID ============ -->
+        <div class="main-grid">
+
+            <!-- ============ AI PREDICTION CARD ============ -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">🤖 AI Prediction</span>
+                    <span class="card-badge" id="confidenceLevel">Low</span>
+                </div>
+
+                <div id="alertBox"></div>
+
+                <div class="prediction-panel">
+                    <div class="prediction-box buy">
+                        <div class="prediction-label">BUY Signal</div>
+                        <div class="prediction-value" id="predBuy">0.0%</div>
+                    </div>
+                    <div class="prediction-box hold">
+                        <div class="prediction-label">HOLD Signal</div>
+                        <div class="prediction-value" id="predHold">0.0%</div>
+                    </div>
+                    <div class="prediction-box sell">
+                        <div class="prediction-label">SELL Signal</div>
+                        <div class="prediction-value" id="predSell">0.0%</div>
+                    </div>
+                </div>
+
+                <div class="metrics-grid">
+                    <div class="metric-box">
+                        <div class="metric-label">Entry</div>
+                        <div class="metric-value" id="entryPrice">0.0000</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Stop Loss</div>
+                        <div class="metric-value" id="stopLoss">0.0000</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">Take Profit</div>
+                        <div class="metric-value" id="takeProfit">0.0000</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="metric-label">R:R Ratio</div>
+                        <div class="metric-value" id="rrRatio">0.00</div>
+                    </div>
+                </div>
+
+                <div class="control-panel">
+                    <button class="success" id="trainBtn">🎓 Train Model</button>
+                    <button id="testBtn">🧪 Test Connection</button>
+                    <button id="settingsBtn">⚙️ Settings</button>
+                </div>
+            </div>
+
+            <!-- ============ PRICE CHART CARD ============ -->
+            <div class="card full-width">
+                <div class="card-header">
+                    <span class="card-title">📊 Price Action Analysis</span>
+                    <select id="symbolSelect" style="margin-left: auto;">
+                        <option>EURUSDc</option>
+                        <option>GBPUSDc</option>
+                        <option>USDJPYc</option>
+                        <option>AUDUSDc</option>
+                        <option>USDCADc</option>
+                        <option>XAUUSDc</option>
+                    </select>
+                </div>
+                <div class="chart-container">
+                    <canvas id="priceChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ============ EQUITY CURVE ============ -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📈 Equity Curve</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="equityChart"></canvas>
+                </div>
+            </div>
+
+            <!-- ============ MODEL METRICS ============ -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">📊 Model Performance</span>
+                </div>
+
+                <div style="padding: 15px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; margin: 10px 0;">
+                    <div class="metric-label">Accuracy</div>
+                    <div class="metric-value" id="accuracy">0%</div>
+                </div>
+
+                <div style="padding: 15px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; margin: 10px 0;">
+                    <div class="metric-label">Precision</div>
+                    <div class="metric-value" id="precision">0%</div>
+                </div>
+
+                <div style="padding: 15px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; margin: 10px 0;">
+                    <div class="metric-label">F1-Score</div>
+                    <div class="metric-value" id="f1Score">0%</div>
+                </div>
+
+                <div style="padding: 15px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; margin: 10px 0;">
+                    <div class="metric-label">Training Samples</div>
+                    <div class="metric-value" id="trainingSamples">0</div>
+                </div>
+            </div>
+
+            <!-- ============ SYSTEM LOGS ============ -->
+            <div class="card full-width">
+                <div class="card-header">
+                    <span class="card-title">📝 System Logs</span>
+                    <button style="margin-left: auto; padding: 6px 12px; font-size: 0.8em;" id="clearLogsBtn">🗑️ Clear</button>
+                </div>
+                <div class="system-logs" id="systemLogs">
+                    <div class="log-entry info">[Loading...] Initializing dashboard...</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ============ JAVASCRIPT ============ -->
+    <script>
+        // ============ CONFIGURATION ============
+        const CONFIG = {
+            // CHANGE THIS TO YOUR DEPLOYMENT ID
+            DEPLOYMENT_ID: "AKfycbyjwrrK-YfOSeXEXwMy6rXsxEyAbvSjEKfMzirORaIwckpzrYaOBdvVDwbfJ6rx3jzj",
+            SHEET_ID: "1S7T8iexroXpNqv3cFCRsGQt79KIAlpmv9Y2rJFTDC_E",
+            API_KEY: "JGV_API_KEY_2024",
+            REFRESH_INTERVAL: 5000,
+            CHART_POINTS: 100,
+            MODEL_TRAINING_THRESHOLD: 500
+        };
+
+        // ============ GLOBAL STATE ============
+        const STATE = {
+            model: null,
+            trainingData: [],
+            chartInstances: {},
+            lastUpdate: new Date(),
+            isTraining: false,
+            isConnected: false,
+            symbolData: {},
+            equity: [100000],
+            timestamp: [new Date()],
+            currentSignal: null,
+            logs: []
+        };
+
+        // ============ API URL ============
+        function getAPIURL(route, params = {}) {
+            let url = `https://script.google.com/macros/s/${CONFIG.DEPLOYMENT_ID}/exec?route=${route}`;
+            if (CONFIG.SHEET_ID) {
+                url += `&spreadsheet_id=${CONFIG.SHEET_ID}`;
+            }
+            for (const [key, value] of Object.entries(params)) {
+                url += `&${key}=${encodeURIComponent(value)}`;
+            }
+            return url;
+        }
+
+        // ============ INITIALIZATION ============
+        window.addEventListener("load", () => {
+            initializeDashboard();
+        });
+
+        async function initializeDashboard() {
+            showLog("🚀 Initializing dashboard...", "info");
+            
+            // Load configuration from localStorage if available
+            loadConfiguration();
+            
+            initCharts();
+            attachEventListeners();
+            buildModel();
+            await testConnection();
+            fetchModelMetrics();
+            startDataRefresh();
+
+            showLog("✅ Dashboard initialized successfully", "success");
+        }
+
+        // ============ LOAD/SAVE CONFIGURATION ============
+        function loadConfiguration() {
+            const saved = localStorage.getItem("jgv-config");
+            if (saved) {
+                const config = JSON.parse(saved);
+                CONFIG.DEPLOYMENT_ID = config.deploymentId || CONFIG.DEPLOYMENT_ID;
+                CONFIG.SHEET_ID = config.sheetId || CONFIG.SHEET_ID;
+                document.getElementById("deploymentId").textContent = CONFIG.DEPLOYMENT_ID.substring(0, 15) + "...";
+            }
+        }
+
+        function saveConfiguration() {
+            localStorage.setItem("jgv-config", JSON.stringify({
+                deploymentId: CONFIG.DEPLOYMENT_ID,
+                sheetId: CONFIG.SHEET_ID
+            }));
+        }
+
+        // ============ TEST CONNECTION ============
+        async function testConnection() {
+            try {
+                showLog("🔌 Testing connection to backend...", "info");
+                
+                const response = await fetch(getAPIURL("health"));
+                const data = await response.json();
+
+                if (data.status === "ok") {
+                    STATE.isConnected = true;
+                    updateStatusUI(true);
+                    document.getElementById("systemStatus").textContent = "✓ Connected";
+                    document.getElementById("trainingCount").textContent = data.training_data_count || 0;
+                    
+                    showLog(`✅ Connected to backend (Sheets: ${data.sheets_id.substring(0, 15)}...)`, "success");
+                    return true;
+                } else {
+                    throw new Error(data.error || "Unknown error");
+                }
+            } catch (error) {
+                STATE.isConnected = false;
+                updateStatusUI(false);
+                document.getElementById("systemStatus").textContent = "✗ Offline";
+                showLog(`❌ Connection error: ${error.message}`, "error");
+                
+                // Show configuration prompt
+                showConfigurationPrompt();
+                return false;
+            }
+        }
+
+        function updateStatusUI(connected) {
+            const icon = document.getElementById("statusIcon");
+            if (connected) {
+                icon.style.background = "#00ff00";
+            } else {
+                icon.style.background = "#ff0000";
+            }
+        }
+
+        function showConfigurationPrompt() {
+            const deploymentId = prompt(
+                "Enter your Google Apps Script Deployment ID:\n\n" +
+                "Format: https://script.google.com/macros/s/[DEPLOYMENT_ID]/exec",
+                CONFIG.DEPLOYMENT_ID
+            );
+            
+            if (deploymentId) {
+                CONFIG.DEPLOYMENT_ID = deploymentId;
+                document.getElementById("deploymentId").textContent = deploymentId.substring(0, 15) + "...";
+                
+                const sheetId = prompt("Enter your Google Sheet ID (optional):", CONFIG.SHEET_ID);
+                if (sheetId) {
+                    CONFIG.SHEET_ID = sheetId;
+                }
+                
+                saveConfiguration();
+                testConnection();
+            }
+        }
+
+        // ============ CHART INITIALIZATION ============
+        function initCharts() {
+            // Price Chart
+            const priceCtx = document.getElementById("priceChart").getContext("2d");
+            STATE.chartInstances.price = new Chart(priceCtx, {
+                type: "line",
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: "Close Price",
+                            data: [],
+                            borderColor: "#00d4ff",
+                            backgroundColor: "rgba(0, 212, 255, 0.1)",
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0,
+                            pointHoverRadius: 6
+                        },
+                        {
+                            label: "EMA 20",
+                            data: [],
+                            borderColor: "#ffaa00",
+                            borderWidth: 1.5,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            tension: 0.4
+                        },
+                        {
+                            label: "EMA 50",
+                            data: [],
+                            borderColor: "#ff0000",
+                            borderWidth: 1.5,
+                            borderDash: [5, 5],
+                            pointRadius: 0,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: "#eee",
+                                font: { weight: "600" }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: "rgba(255, 255, 255, 0.05)" },
+                            ticks: { color: "#eee" }
+                        },
+                        x: {
+                            grid: { color: "rgba(255, 255, 255, 0.05)" },
+                            ticks: { color: "#eee" }
+                        }
+                    }
+                }
+            });
+
+            // Equity Chart
+            const equityCtx = document.getElementById("equityChart").getContext("2d");
+            STATE.chartInstances.equity = new Chart(equityCtx, {
+                type: "line",
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: "Account Equity",
+                            data: [100000],
+                            borderColor: "#00ff00",
+                            backgroundColor: "rgba(0, 255, 0, 0.1)",
+                            borderWidth: 2,
+                            tension: 0.4,
+                            fill: true,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: "#eee",
+                                font: { weight: "600" }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: "rgba(255, 255, 255, 0.05)" },
+                            ticks: { color: "#eee" }
+                        },
+                        x: {
+                            grid: { color: "rgba(255, 255, 255, 0.05)" },
+                            ticks: { color: "#eee" }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ============ EVENT LISTENERS ============
+        function attachEventListeners() {
+            document.getElementById("trainBtn").addEventListener("click", trainModel);
+            document.getElementById("testBtn").addEventListener("click", testConnection);
+            document.getElementById("settingsBtn").addEventListener("click", showConfigurationPrompt);
+            document.getElementById("clearLogsBtn").addEventListener("click", clearLogs);
+            document.getElementById("symbolSelect").addEventListener("change", updateCharts);
+        }
+
+        // ============ BUILD MODEL ============
+        async function buildModel() {
+            try {
+                showLog("🧠 Building TensorFlow neural network...", "info");
+
+                STATE.model = tf.sequential({
+                    layers: [
+                        tf.layers.dense({
+                            inputShape: [8],
+                            units: 64,
+                            activation: "relu"
+                        }),
+                        tf.layers.dropout({ rate: 0.2 }),
+                        tf.layers.dense({ units: 32, activation: "relu" }),
+                        tf.layers.dropout({ rate: 0.2 }),
+                        tf.layers.dense({ units: 16, activation: "relu" }),
+                        tf.layers.dense({ units: 3, activation: "softmax" })
+                    ]
+                });
+
+                STATE.model.compile({
+                    optimizer: tf.train.adam(0.001),
+                    loss: "categoricalCrossentropy",
+                    metrics: ["accuracy"]
+                });
+
+                document.getElementById("modelStatus").textContent = "✓ Ready";
+                showLog("✅ Neural network built successfully", "success");
+            } catch (error) {
+                showLog(`❌ Model error: ${error.message}`, "error");
+            }
+        }
+
+        // ============ TRAIN MODEL ============
+        async function trainModel() {
+            if (STATE.isTraining) {
+                showLog("⚠️ Model already training...", "warning");
+                return;
+            }
+
+            STATE.isTraining = true;
+            document.getElementById("trainBtn").disabled = true;
+
+            try {
+                showLog("📚 Starting model training...", "info");
+
+                const response = await fetch(getAPIURL("get_data", { type: "training", limit: 1000 }));
+                const result = await response.json();
+
+                if (!result.data || result.data.length < 100) {
+                    showLog("❌ Insufficient training data (need at least 100 samples)", "error");
+                    STATE.isTraining = false;
+                    document.getElementById("trainBtn").disabled = false;
+                    return;
+                }
+
+                STATE.trainingData = result.data;
+                const { xs, ys } = prepareTrainingData(STATE.trainingData);
+
+                await STATE.model.fit(xs, ys, {
+                    epochs: 50,
+                    batchSize: 32,
+                    validationSplit: 0.2,
+                    verbose: 0,
+                    callbacks: {
+                        onEpochEnd: (epoch, logs) => {
+                            if (epoch % 10 === 0) {
+                                showLog(`📊 Epoch ${epoch + 1}: Loss=${logs.loss.toFixed(4)}, Acc=${(logs.acc * 100).toFixed(2)}%`, "info");
+                            }
+                        }
+                    }
+                });
+
+                showLog("✅ Model training completed successfully!", "success");
+                xs.dispose();
+                ys.dispose();
+
+                fetchModelMetrics();
+            } catch (error) {
+                showLog(`❌ Training error: ${error.message}`, "error");
+            } finally {
+                STATE.isTraining = false;
+                document.getElementById("trainBtn").disabled = false;
+            }
+        }
+
+        // ============ PREPARE TRAINING DATA ============
+        function prepareTrainingData(data) {
+            const features = [];
+            const labels = [];
+
+            data.slice(0, 500).forEach((row, idx) => {
+                const feature = [
+                    parseFloat(row[2]) || 0,    // close
+                    parseFloat(row[3]) || 0,    // rsi
+                    parseFloat(row[4]) || 0,    // macd
+                    parseFloat(row[5]) || 0,    // volume
+                    parseFloat(row[6]) || 0,    // atr
+                    parseFloat(row[7]) || 0,    // trend
+                    parseFloat(row[8]) || 0,    // previous
+                    Math.random()
+                ];
+
+                features.push(feature);
+
+                const nextRow = data[idx + 1];
+                if (nextRow) {
+                    const nextClose = parseFloat(nextRow[2]);
+                    const currentClose = parseFloat(row[2]);
+                    const change = (nextClose - currentClose) / currentClose;
+
+                    let label = [0, 1, 0]; // HOLD
+                    if (change > 0.001) label = [0, 0, 1]; // BUY
+                    else if (change < -0.001) label = [1, 0, 0]; // SELL
+
+                    labels.push(label);
+                }
+            });
+
+            features.pop();
+
+            return {
+                xs: tf.tensor2d(features),
+                ys: tf.tensor2d(labels)
+            };
+        }
+
+        // ============ FETCH MODEL METRICS ============
+        async function fetchModelMetrics() {
+            try {
+                const response = await fetch(getAPIURL("get_model_metrics"));
+                const metrics = await response.json();
+
+                document.getElementById("accuracy").textContent = (metrics.accuracy || 0).toFixed(2) + "%";
+                document.getElementById("precision").textContent = (metrics.precision || 0).toFixed(2) + "%";
+                document.getElementById("f1Score").textContent = (metrics.f1_score || 0).toFixed(2) + "%";
+                document.getElementById("modelAccuracy").textContent = (metrics.accuracy || 0).toFixed(1) + "%";
+                document.getElementById("trainingSamples").textContent = (metrics.training_samples || 0).toLocaleString();
+
+                showLog("📊 Model metrics updated", "success");
+            } catch (error) {
+                showLog(`⚠️ Error fetching metrics: ${error.message}`, "warning");
+            }
+        }
+
+        // ============ UPDATE CHARTS ============
+        function updateCharts() {
+            if (STATE.trainingData.length === 0) {
+                // Generate mock data
+                generateMockData();
+            }
+
+            const data = STATE.trainingData.slice(-CONFIG.CHART_POINTS);
+            const labels = data.map((_, i) => `${i}`);
+            const closes = data.map(row => parseFloat(row[2]) || 0);
+
+            STATE.chartInstances.price.data.labels = labels;
+            STATE.chartInstances.price.data.datasets[0].data = closes;
+            STATE.chartInstances.price.update("none");
+        }
+
+        function generateMockData() {
+            STATE.trainingData = [];
+            let price = 1.2000;
+            
+            for (let i = 0; i < 100; i++) {
+                price += (Math.random() - 0.5) * 0.0010;
+                STATE.trainingData.push([
+                    new Date().toISOString(),
+                    "EURUSD",
+                    price.toFixed(5),
+                    50 + Math.random() * 20,
+                    Math.random() - 0.5,
+                    Math.random() * 1000,
+                    0.001,
+                    Math.random() > 0.5 ? 1 : 0,
+                    price.toFixed(5)
+                ]);
+            }
+        }
+
+        // ============ LOGGING ============
+        function showLog(message, type = "info") {
+            const timestamp = new Date().toLocaleTimeString();
+            const logDiv = document.getElementById("systemLogs");
+
+            const logEntry = document.createElement("div");
+            logEntry.className = `log-entry ${type}`;
+            logEntry.textContent = `[${timestamp}] ${message}`;
+
+            logDiv.appendChild(logEntry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+
+            STATE.logs.push({ timestamp, message, type });
+
+            while (logDiv.children.length > 100) {
+                logDiv.removeChild(logDiv.firstChild);
+            }
+        }
+
+        function clearLogs() {
+            document.getElementById("systemLogs").innerHTML = "";
+            STATE.logs = [];
+            showLog("🗑️ Logs cleared", "success");
+        }
+
+        // ============ UPDATE TIME ============
+        function updateLastUpdate() {
+            const now = new Date();
+            document.getElementById("lastUpdate").textContent = now.toLocaleTimeString();
+        }
+
+        // ============ AUTO REFRESH ============
+        function startDataRefresh() {
+            updateLastUpdate();
+            
+            setInterval(() => {
+                testConnection();
+                updateLastUpdate();
+                fetchModelMetrics();
+                updateCharts();
+            }, CONFIG.REFRESH_INTERVAL);
+        }
+    </script>
+</body>
+</html><script></script></body></html>
